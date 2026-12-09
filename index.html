@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>上线手册：把一个网页部署到 GitHub Pages 和 Cloudflare</title>
+  <meta name="description" content="从本地文件夹到公网网址：GitHub Pages 与 Cloudflare Pages 的完整部署步骤、差异对比与排错清单。">
+
+  <meta name="color-scheme" content="light">
+  <link rel="stylesheet" href="./index.css">
+</head>
+<body>
+  <a class="skip" href="#main">跳到正文</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-text">上线手册</span>
+        <span class="brand-sub">静态网页部署</span>
+      </a>
+
+      <div class="filter" role="group" aria-label="选择要看的路线">
+        <button type="button" class="filter-btn is-on" data-filter="all">两条都看</button>
+        <button type="button" class="filter-btn" data-filter="github">GitHub Pages</button>
+        <button type="button" class="filter-btn" data-filter="cloudflare">Cloudflare</button>
+      </div>
+
+      <div class="now" id="now" aria-live="polite">
+        <span class="now-no" id="nowNo">00</span>
+        <span class="now-title" id="nowTitle">从本地文件夹开始</span>
+      </div>
+    </div>
+    <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+  </header>
+
+  <div class="shell">
+
+    <nav class="rail" id="rail" aria-label="章节导航">
+      <ol class="rail-list">
+        <li><a href="#prep" data-spy-link="prep"><span class="rail-no">00</span>上线前准备</a></li>
+        <li><a href="#choose" data-spy-link="choose"><span class="rail-no">01</span>选哪条路线</a></li>
+        <li data-route="github"><a href="#github" data-spy-link="github"><span class="rail-no">A</span>GitHub Pages</a></li>
+        <li data-route="cloudflare"><a href="#cloudflare" data-spy-link="cloudflare"><span class="rail-no">B</span>Cloudflare</a></li>
+        <li><a href="#verify" data-spy-link="verify"><span class="rail-no">02</span>验证与排错</a></li>
+        <li><a href="#checklist" data-spy-link="checklist"><span class="rail-no">03</span>上线自检</a></li>
+      </ol>
+    </nav>
+
+    <main class="content" id="main">
+
+      <section class="hero" id="top" data-spy="top">
+        <p class="eyebrow">RUNBOOK · 静态网页上线</p>
+        <h1>一个文件夹，<br>变成一个网址。</h1>
+        <p class="lead">
+          这份手册只做一件事：带你把本地写好的 <code>index.html</code> 放到
+          <strong>GitHub Pages</strong> 和 <strong>Cloudflare</strong> 上，拿到一个别人用手机也能打开的
+          https 地址。全程免费，不需要买服务器。
+        </p>
+
+        <div class="addr" id="addr">
+          <div class="addr-bar">
+            <span class="addr-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="addr-field">
+              <span class="addr-scheme" id="addrScheme">FILE</span>
+              <code class="addr-text" id="addrText">file:///C:/Users/你/my-site/index.html</code>
+            </span>
+            <span class="addr-status" id="addrStatus">仅本机可见</span>
+          </div>
+          <ol class="addr-flow" id="addrFlow">
+            <li><span>1</span>本地文件夹</li>
+            <li><span>2</span>传给平台</li>
+            <li><span>3</span>平台构建</li>
+            <li><span>4</span>公网网址</li>
+          </ol>
+        </div>
+
+        <dl class="facts">
+          <div>
+            <dt>要准备什么</dt>
+            <dd>一个写好的网页文件夹 + 一个平台账号</dd>
+          </div>
+          <div>
+            <dt>要花多少钱</dt>
+            <dd>0 元。两条路线的免费额度对个人项目都够用</dd>
+          </div>
+          <div>
+            <dt>能拿到什么</dt>
+            <dd>自带 https 的公网地址，可再绑自己的域名</dd>
+          </div>
+        </dl>
+
+        <p class="caveat">
+          适用范围：这两条路线只托管<strong>静态文件</strong>（HTML / CSS / JS / 图片）。如果页面需要后端接口、
+          数据库或登录鉴权，这两个平台不提供，需要另配后端服务。
+        </p>
+      </section>
+
+      <section class="band" id="prep" data-spy="prep">
+        <header class="band-head">
+          <p class="eyebrow">STEP 00 · 动手之前</p>
+          <h2>上线前必须满足的四条</h2>
+          <p class="band-lead">这四条如果没做对，后面无论走哪条路线都会卡在同一个地方：打开是 404，或者样式丢失。</p>
+        </header>
+
+        <div class="prep-grid">
+          <ol class="rules">
+            <li>
+              <h3>入口文件必须叫 <code>index.html</code>，并且在最外层</h3>
+              <p>平台不会猜你的首页叫什么。发布目录的第一层就要能看到 <code>index.html</code>，不要多包一层文件夹。</p>
+            </li>
+            <li>
+              <h3>资源一律用相对路径引用</h3>
+              <p>写 <code>./index.css</code>，不要写 <code>C:\Users\...\index.css</code> 这种本机绝对路径。服务器上没有你的 C 盘。</p>
+            </li>
+            <li>
+              <h3>文件名大小写要和代码里完全一致</h3>
+              <p>Windows 不区分大小写，但托管平台跑在 Linux 上，区分。<code>Images/Logo.png</code> 和代码里的
+                <code>images/logo.png</code> 在你电脑上能显示，上线后就是 404。</p>
+            </li>
+            <li>
+              <h3>发布目录里不能有密钥和隐私数据</h3>
+              <p>GitHub Pages 免费版要求仓库公开，公开仓库等于全世界可读。<code>.env</code>、账号密码、含真实身份信息的数据文件，发布前全部移出目录。</p>
+            </li>
+          </ol>
+
+          <div class="tree-card">
+            <p class="tree-cap">一个合格的发布目录</p>
+            <pre class="tree"><code>my-site/
+├── index.html   ← 必须叫这个，且在最外层
+├── index.css
+├── index.js
+└── assets/
+    └── logo.png</code></pre>
+            <p class="pit">
+              <span class="pit-label">常见坑</span>
+              拖上去的是 <code>my-site/my-site/index.html</code>（多包一层），平台在根目录找不到入口，首页直接 404。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="choose" data-spy="choose">
+        <header class="band-head">
+          <p class="eyebrow">STEP 01 · 决策</p>
+          <h2>两条路线怎么选</h2>
+          <p class="band-lead">两者都能免费上线，差别在"要不要用 Git"和"以后怎么更新"。先看这张表，再决定只做哪一条。</p>
+        </header>
+
+        <div class="table-wrap">
+          <table class="cmp">
+            <caption class="sr-only">GitHub Pages 与 Cloudflare Pages 对比</caption>
+            <thead>
+              <tr>
+                <th scope="col">对比项</th>
+                <th scope="col" class="col-gh">GitHub Pages</th>
+                <th scope="col" class="col-cf">Cloudflare</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">要不要会用 Git</th>
+                <td>需要，至少 push 一次；也可以在网页上拖文件上传</td>
+                <td>不需要，把文件夹拖进浏览器即可</td>
+              </tr>
+              <tr>
+                <th scope="row">代码仓库</th>
+                <td>必须有仓库，且免费版<strong>必须是公开仓库</strong></td>
+                <td>不强制。直接上传文件即可，也可以连 Git 仓库</td>
+              </tr>
+              <tr>
+                <th scope="row">从开始到拿到网址</th>
+                <td>约 2–10 分钟（要等平台构建）</td>
+                <td>约 30 秒</td>
+              </tr>
+              <tr>
+                <th scope="row">默认网址</th>
+                <td><code>https://用户名.github.io/仓库名/</code></td>
+                <td><code>https://项目名.pages.dev</code></td>
+              </tr>
+              <tr>
+                <th scope="row">以后怎么更新</th>
+                <td>本地 <code>git push</code>，平台自动重新部署</td>
+                <td>回到控制台重新拖一次文件夹（或用命令行）</td>
+              </tr>
+              <tr>
+                <th scope="row">自定义域名</th>
+                <td>支持。在仓库里填域名 + 域名商加一条 CNAME</td>
+                <td>支持。域名需先接入 Cloudflare 托管</td>
+              </tr>
+              <tr>
+                <th scope="row">免费额度</th>
+                <td>站点 ≤ 1 GB；带宽软上限 100 GB/月；每小时最多 10 次构建</td>
+                <td>静态资源请求不限量；网页拖拽上传 ≤ 1000 个文件，单文件 ≤ 25 MiB</td>
+              </tr>
+              <tr>
+                <th scope="row">版本记录与回滚</th>
+                <td>靠 Git 提交历史，天然可回退</td>
+                <td>每次部署生成一个专属链接，可在控制台一键回滚</td>
+              </tr>
+              <tr>
+                <th scope="row">中国大陆访问</th>
+                <td>可能较慢或时有不稳定</td>
+                <td><code>pages.dev</code> 同样可能不稳定</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="verdict">
+          <div class="verdict-card is-gh">
+            <p class="verdict-tag">选 GitHub Pages，如果你</p>
+            <p>项目要长期维护，希望每次改动都有提交记录；或者页面本身就是放在 GitHub 上的开源项目 / 作品集。</p>
+          </div>
+          <div class="verdict-card is-cf">
+            <p class="verdict-tag">选 Cloudflare，如果你</p>
+            <p>只想马上把页面发给别人看，不想碰命令行；或者临时演示、一次性分享。</p>
+          </div>
+        </div>
+
+        <p class="note">
+          <span class="note-label">界面说明</span>
+          Cloudflare 官方文档目前建议新项目优先用 Workers（静态资源功能），Pages 仍可正常使用。如果你在控制台里只看到
+          "Create Worker → Upload assets"，步骤和下面完全一样，只是默认地址可能变成 <code>workers.dev</code> 子域。
+        </p>
+      </section>
+
+      <section class="band route-gh" id="github" data-spy="github" data-route="github">
+        <header class="band-head">
+          <p class="eyebrow">ROUTE A · 7 步</p>
+          <h2>部署到 GitHub Pages</h2>
+          <p class="band-lead">流程是：建公开仓库 → 把文件放进去 → 打开 Pages 开关 → 等构建 → 打开网址。之后每次 push 都会自动重新部署。</p>
+        </header>
+
+        <ol class="steps">
+          <li class="step" id="gh-1">
+            <div class="step-head">
+              <span class="step-no">A1</span>
+              <h3>新建一个公开仓库</h3>
+              <span class="where">github.com/new</span>
+            </div>
+            <p>登录 GitHub，点右上角加号 → New repository。仓库名用英文小写、不要空格——仓库名会直接出现在网址里。</p>
+            <ul class="sub">
+              <li>Repository name：例如 <code>my-site</code></li>
+              <li>Visibility：选 <strong>Public</strong>（免费版只有公开仓库能开 Pages）</li>
+              <li>Add a README file：可勾可不勾，不影响部署</li>
+            </ul>
+            <p class="pit"><span class="pit-label">常见坑</span>仓库设成 Private 时，Settings 里找不到 Pages 开关。先去仓库的 Settings → General → Danger Zone 把可见性改成 Public。</p>
+          </li>
+
+          <li class="step" id="gh-2">
+            <div class="step-head">
+              <span class="step-no">A2</span>
+              <h3>把网页文件放进仓库</h3>
+              <span class="where">Add file › Upload files</span>
+            </div>
+            <p>两种方式，二选一。</p>
+            <p><strong>方式一：网页拖拽（不想碰命令行就用这个）</strong></p>
+            <ul class="sub">
+              <li>进入仓库，点 <code>Add file</code> → <code>Upload files</code></li>
+              <li>把 <code>index.html</code>、<code>index.css</code>、<code>index.js</code> 一起拖进去，保持原来的目录结构</li>
+              <li>滚到底点 <code>Commit changes</code></li>
+            </ul>
+            <p><strong>方式二：命令行（以后要频繁更新就用这个）</strong></p>
+            <div class="cmd">
+              <button type="button" class="copy" data-copy>复制</button>
+              <pre><code>git init
+git add .
+git commit -m "first commit"
+git branch -M main
+git remote add origin https://github.com/你的用户名/仓库名.git
+git push -u origin main</code></pre>
+            </div>
+            <p class="pit"><span class="pit-label">常见坑</span>首次 push 会要求输入账号密码，密码位置要填 <strong>Personal Access Token</strong>（GitHub 设置里生成的令牌），不是你的登录密码。</p>
+          </li>
+
+          <li class="step" id="gh-3">
+            <div class="step-head">
+              <span class="step-no">A3</span>
+              <h3>打开 Pages 开关</h3>
+              <span class="where">Settings › Pages</span>
+            </div>
+            <p>这是整条路线的关键一步：在仓库顶部点 <code>Settings</code>，左侧栏找到 <code>Pages</code>。</p>
+            <ul class="sub">
+              <li>Build and deployment → Source：选 <strong>Deploy from a branch</strong></li>
+              <li>Branch：选 <code>main</code>，文件夹选 <code>/ (root)</code></li>
+              <li>点 <code>Save</code></li>
+            </ul>
+            <p class="note"><span class="note-label">为什么选分支而不是 Actions</span>你的项目是纯 HTML，不需要构建，直接发布分支内容最省事。GitHub Actions 方式适合需要先执行 <code>npm run build</code> 的项目（React、Vite、Astro 等）。</p>
+          </li>
+
+          <li class="step" id="gh-4">
+            <div class="step-head">
+              <span class="step-no">A4</span>
+              <h3>等平台构建完成</h3>
+              <span class="where">Actions 标签页</span>
+            </div>
+            <p>保存后平台会自动触发一次部署。点仓库顶部的 <code>Actions</code>，能看到一个 <code>pages build and deployment</code> 流程，依次跑完 build、report、deploy 三个阶段，全部打绿勾就是成功。</p>
+            <p>官方说明：推送后站点变更<strong>最多需要 10 分钟</strong>才会发布。所以刚保存完打不开是正常的，先去看 Actions 是否跑完。</p>
+          </li>
+
+          <li class="step" id="gh-5">
+            <div class="step-head">
+              <span class="step-no">A5</span>
+              <h3>打开网址</h3>
+              <span class="where">Settings › Pages 顶部</span>
+            </div>
+            <p>构建成功后，Settings → Pages 顶部会出现提示 <code>Your site is live at …</code>，点它就是你的线上页面。</p>
+            <div class="urlcard">
+              <p class="urlcard-cap">项目站点的网址一定带仓库名</p>
+              <code>https://你的用户名.github.io/仓库名/</code>
+            </div>
+            <p>如果想要不带仓库名的根网址，仓库名必须恰好叫 <code>你的用户名.github.io</code>，这种"用户站点"每个账号只能有一个。</p>
+            <p class="pit"><span class="pit-label">常见坑</span>漏掉结尾的斜杠或仓库名拼错，会跳到 GitHub 的 404 页。把网址整条复制下来，别手敲。</p>
+          </li>
+
+          <li class="step" id="gh-6">
+            <div class="step-head">
+              <span class="step-no">A6</span>
+              <h3>以后怎么更新</h3>
+              <span class="where">本地改完 → push</span>
+            </div>
+            <p>改完本地文件后三条命令，平台会自动重新部署：</p>
+            <div class="cmd">
+              <button type="button" class="copy" data-copy>复制</button>
+              <pre><code>git add .
+git commit -m "更新页面内容"
+git push</code></pre>
+            </div>
+            <p>等 Actions 跑完，打开网址按 <kbd>Ctrl</kbd> + <kbd>F5</kbd> 强制刷新，绕开浏览器和 CDN 的缓存。</p>
+          </li>
+
+          <li class="step" id="gh-7">
+            <div class="step-head">
+              <span class="step-no">A7</span>
+              <h3>可选：绑定自己的域名</h3>
+              <span class="where">Settings › Pages › Custom domain</span>
+            </div>
+            <ul class="sub">
+              <li>在 Custom domain 里填你的域名，点 Save</li>
+              <li>去域名服务商加一条 CNAME 记录，指向 <code>你的用户名.github.io</code></li>
+              <li>DNS 检查通过后，勾选 <strong>Enforce HTTPS</strong>，让 http 自动跳 https</li>
+            </ul>
+            <p>DNS 生效通常需要几分钟到几小时，这期间访问不稳定属正常现象。</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="band route-cf" id="cloudflare" data-spy="cloudflare" data-route="cloudflare">
+        <header class="band-head">
+          <p class="eyebrow">ROUTE B · 6 步</p>
+          <h2>部署到 Cloudflare</h2>
+          <p class="band-lead">流程更短：准备一个干净的文件夹 → 控制台填项目名 → 把文件夹拖进去 → 点部署。不用 Git，不用命令行。</p>
+        </header>
+
+        <ol class="steps">
+          <li class="step" id="cf-1">
+            <div class="step-head">
+              <span class="step-no">B1</span>
+              <h3>准备一个干净的文件夹</h3>
+              <span class="where">本地</span>
+            </div>
+            <p>新建一个文件夹，把要上线的文件放进去，保证 <code>index.html</code> 在最外层。建议单独建一个发布目录，不要直接把整个工程拖上去。</p>
+            <ul class="sub">
+              <li>拖文件夹：直接拖整个文件夹即可</li>
+              <li>拖压缩包：zip 解压后的第一层必须就是 <code>index.html</code></li>
+            </ul>
+            <p class="pit"><span class="pit-label">常见坑</span>把整个工程（含 <code>node_modules</code>、<code>.git</code>、源码目录）一起拖上去。网页拖拽上传上限是 1000 个文件，超过就会失败，而且多传的东西别人都能下载到。</p>
+          </li>
+
+          <li class="step" id="cf-2">
+            <div class="step-head">
+              <span class="step-no">B2</span>
+              <h3>进入上传入口</h3>
+              <span class="where">dash.cloudflare.com › Workers &amp; Pages</span>
+            </div>
+            <p>登录控制台（注册免费，不需要绑卡），左侧菜单找到 <code>Workers &amp; Pages</code>，点 <code>Create</code>，然后选 Pages 下的 <strong>Upload assets</strong>（有的界面叫 <code>Drag and drop your files</code>）。</p>
+            <p class="note"><span class="note-label">如果你看到的是新版界面</span>只有 <code>Create Worker</code> → <code>Upload assets</code>，不用慌，这是 Cloudflare 官方推荐的新入口，后续步骤完全一样。</p>
+          </li>
+
+          <li class="step" id="cf-3">
+            <div class="step-head">
+              <span class="step-no">B3</span>
+              <h3>给项目起名</h3>
+              <span class="where">Project name</span>
+            </div>
+            <p>项目名就是网址。用英文小写加连字符，例如 <code>my-site</code>。</p>
+            <div class="urlcard">
+              <p class="urlcard-cap">项目名 → 网址</p>
+              <code>https://my-site.pages.dev</code>
+            </div>
+            <p>如果这个名字已被别人占用，平台会自动加几位随机字符，实际地址以部署完成后显示的为准。</p>
+          </li>
+
+          <li class="step" id="cf-4">
+            <div class="step-head">
+              <span class="step-no">B4</span>
+              <h3>拖入文件夹并部署</h3>
+              <span class="where">Save and Deploy</span>
+            </div>
+            <p>把准备好的文件夹（或 zip）拖进上传区域，确认文件列表正确后点 <code>Save and Deploy</code>（旧界面叫 <code>Deploy site</code>），等十几秒。</p>
+            <p class="pit"><span class="pit-label">常见坑</span>上传区显示的根层不是 <code>index.html</code>，而是先出现一个文件夹名——说明多包了一层，退回去重新打包。</p>
+          </li>
+
+          <li class="step" id="cf-5">
+            <div class="step-head">
+              <span class="step-no">B5</span>
+              <h3>分清两个地址</h3>
+              <span class="where">部署完成页</span>
+            </div>
+            <p>部署成功后会给出两个链接，作用不同：</p>
+            <div class="duo">
+              <div class="duo-item is-main">
+                <p class="duo-tag">主地址 · 长期不变</p>
+                <code>https://my-site.pages.dev</code>
+                <p>以后每次更新都指向最新版本，<strong>分享给别人就用这个</strong>。</p>
+              </div>
+              <div class="duo-item">
+                <p class="duo-tag">本次部署专属链接</p>
+                <code>https://a1b2c3d4.my-site.pages.dev</code>
+                <p>每次部署都会新生成一个，可用来对比版本或回滚。</p>
+              </div>
+            </div>
+            <p>用手机浏览器打开主地址，能正常显示就算上线成功。</p>
+          </li>
+
+          <li class="step" id="cf-6">
+            <div class="step-head">
+              <span class="step-no">B6</span>
+              <h3>以后怎么更新</h3>
+              <span class="where">项目 › Deployments › Create a new deployment</span>
+            </div>
+            <p>改完本地文件后，回到项目页面点 <code>Create a new deployment</code>，重新把文件夹拖一次，环境选 <strong>Production</strong>，再点部署。主地址不变，之前发出去的链接继续有效。</p>
+            <p>更新量大的话可以改用命令行，一条命令直接发布：</p>
+            <div class="cmd">
+              <button type="button" class="copy" data-copy>复制</button>
+              <pre><code>npx wrangler pages deploy ./my-site</code></pre>
+            </div>
+            <p>绑自定义域名在项目的 <code>Custom domains</code> 里添加。注意：新版 Workers 的自定义域名要求域名已接入 Cloudflare 托管。</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="band" id="verify" data-spy="verify">
+        <header class="band-head">
+          <p class="eyebrow">STEP 02 · 验收</p>
+          <h2>验证上线与常见故障</h2>
+          <p class="band-lead">"部署成功"的判断标准只有一个：<strong>用无痕窗口打开网址，页面和本地一模一样</strong>。出问题按下面顺序排查。</p>
+        </header>
+
+        <div class="fix-grid">
+          <article class="fix">
+            <p class="fix-sym">404</p>
+            <h3>打开是 404</h3>
+            <p>先确认 Pages 开关保存成功、发布目录选的是 <code>/ (root)</code>；再确认 <code>index.html</code> 真的在最外层。GitHub 还要看 Actions 是否跑完。</p>
+          </article>
+          <article class="fix">
+            <p class="fix-sym">CSS</p>
+            <h3>页面出来了但没有样式</h3>
+            <p>按 F12 → Network → 刷新，看 <code>index.css</code> 的状态码。是 404 就说明路径或大小写写错了；是 200 但没效果，检查 CSS 里有没有写错选择器。</p>
+          </article>
+          <article class="fix">
+            <p class="fix-sym">JS</p>
+            <h3>交互没反应</h3>
+            <p>同样在 Network 里看 <code>index.js</code> 是否 200；再看 Console 面板有没有红色报错，脚本加载失败或执行出错都会显示在那里。</p>
+          </article>
+          <article class="fix">
+            <p class="fix-sym">缓存</p>
+            <h3>改了内容但线上没变化</h3>
+            <p>先确认新版本已部署（GitHub 看 Actions，Cloudflare 看 Deployments 最新一条），再按 <kbd>Ctrl</kbd> + <kbd>F5</kbd> 强制刷新。CDN 边缘节点缓存会让旧版本多留一会儿。</p>
+          </article>
+          <article class="fix">
+            <p class="fix-sym">构建</p>
+            <h3>构建失败</h3>
+            <p>GitHub：点开 Actions 里失败的流程，展开红色步骤看日志。常见原因是发布目录被删除、文件超出大小限制，或部署耗时超过 10 分钟超时。</p>
+          </article>
+          <article class="fix">
+            <p class="fix-sym">网络</p>
+            <h3>自己打不开、别人能打开</h3>
+            <p>多半是本地网络或 DNS 缓存问题。换手机流量试一次，或清一下本机 DNS 缓存；<code>github.io</code> 与 <code>pages.dev</code> 在部分网络环境下访问不稳定。</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="band" id="checklist" data-spy="checklist">
+        <header class="band-head">
+          <p class="eyebrow">STEP 03 · 收尾</p>
+          <h2>上线自检清单</h2>
+          <p class="band-lead">勾选状态会保存在本机浏览器里，下次打开还能接着看。</p>
+        </header>
+
+        <div class="check-card">
+          <div class="check-top">
+            <p class="check-count"><strong id="checkDone">0</strong> / <span id="checkTotal">7</span> 已完成</p>
+            <button type="button" class="reset" id="checkReset">重置</button>
+          </div>
+          <ul class="checks" id="checks">
+            <li><label><input type="checkbox" data-check="entry"><span><code>index.html</code> 在发布目录最外层</span></label></li>
+            <li><label><input type="checkbox" data-check="relative"><span>CSS / JS / 图片全部用相对路径引用</span></label></li>
+            <li><label><input type="checkbox" data-check="case"><span>文件名大小写与代码里写的一致</span></label></li>
+            <li><label><input type="checkbox" data-check="secret"><span>目录里没有密钥、<code>.env</code>、隐私数据</span></label></li>
+            <li><label><input type="checkbox" data-check="incognito"><span>用无痕窗口打开线上网址，页面正常</span></label></li>
+            <li><label><input type="checkbox" data-check="network"><span>F12 → Network 里没有红色 404</span></label></li>
+            <li><label><input type="checkbox" data-check="mobile"><span>手机浏览器打开正常</span></label></li>
+          </ul>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <h2>依据与来源</h2>
+        <p class="foot-note">以下步骤与数字核对自官方文档，核对日期 2026-12-09。平台界面会调整，以官方文档为准。</p>
+        <ul class="sources">
+          <li>GitHub Docs《GitHub Pages 快速入门》— <a href="https://docs.github.com/zh/pages/quickstart" target="_blank" rel="noopener">docs.github.com/zh/pages/quickstart</a></li>
+          <li>GitHub Docs《什么是 GitHub Pages》— <a href="https://docs.github.com/zh/pages/getting-started-with-github-pages/what-is-github-pages" target="_blank" rel="noopener">docs.github.com/zh/pages/getting-started-with-github-pages/what-is-github-pages</a></li>
+          <li>GitHub Docs《GitHub Pages 限制》— <a href="https://docs.github.com/zh/pages/getting-started-with-github-pages/github-pages-limits" target="_blank" rel="noopener">docs.github.com/zh/pages/getting-started-with-github-pages/github-pages-limits</a></li>
+          <li>Cloudflare Docs《Direct Upload》— <a href="https://developers.cloudflare.com/pages/get-started/direct-upload/" target="_blank" rel="noopener">developers.cloudflare.com/pages/get-started/direct-upload/</a></li>
+          <li>Cloudflare Docs《Cloudflare Pages Overview》（2026-11-28 更新）— <a href="https://developers.cloudflare.com/pages/" target="_blank" rel="noopener">developers.cloudflare.com/pages/</a></li>
+          <li>Cloudflare Docs《Migrate from Pages to Workers》— <a href="https://developers.cloudflare.com/workers/static-assets/migrate-from-pages/" target="_blank" rel="noopener">developers.cloudflare.com/workers/static-assets/migrate-from-pages/</a></li>
+        </ul>
+      </footer>
+    </main>
+  </div>
+
+  <script src="./index.js"></script>
+</body>
+</html>
